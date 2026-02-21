@@ -1,4 +1,4 @@
-import streamlit as st
+import streamlit as st  
 import faiss
 import numpy as np
 from pypdf import PdfReader
@@ -6,6 +6,9 @@ from sentence_transformers import SentenceTransformer
 from huggingface_hub import InferenceClient
 import os
 
+# -----------------------------
+# HuggingFace Client
+# -----------------------------
 client = InferenceClient(token=os.getenv("HF_TOKEN"))
 
 st.title("📄 PDF Chatbot (RAG + TinyLlama)")
@@ -22,15 +25,17 @@ def load_embed_model():
 embed_model = load_embed_model()
 
 # -----------------------------
-# Simple text splitter (No LangChain)
+# Simple text splitter
 # -----------------------------
 def split_text(text, chunk_size=1000, overlap=150):
     chunks = []
     start = 0
+
     while start < len(text):
         end = start + chunk_size
         chunks.append(text[start:end])
         start = end - overlap
+
     return chunks
 
 # -----------------------------
@@ -43,7 +48,7 @@ if os.path.exists("faiss_index.bin") and os.path.exists("chunks.npy"):
     st.session_state.chunks = chunks
 
 # -----------------------------
-# Process PDF (only first time)
+# Process PDF (first time only)
 # -----------------------------
 if uploaded_file is not None and "index" not in st.session_state:
 
@@ -65,7 +70,7 @@ if uploaded_file is not None and "index" not in st.session_state:
         index = faiss.IndexFlatL2(dimension)
         index.add(np.array(embeddings))
 
-        # Save for next run
+        # Save for reuse
         faiss.write_index(index, "faiss_index.bin")
         np.save("chunks.npy", chunks)
 
@@ -83,31 +88,33 @@ if "index" in st.session_state:
 
     def search_pdf(question, top_k=5):
         q_vector = embed_model.encode([question])
-        distances, indices = st.session_state.index.search(np.array(q_vector), top_k)
+        distances, indices = st.session_state.index.search(
+            np.array(q_vector), top_k
+        )
         return [st.session_state.chunks[i] for i in indices[0]]
 
     def ask_llm(question):
-    context = "\n".join(search_pdf(question))
+        context = "\n".join(search_pdf(question))
 
-    prompt = f"""
-    You are an intelligent assistant.
-    Answer strictly based on the provided PDF context.
-    If the answer is not found, say "Not found in document".
-    Give clear and Structured answers.
+        prompt = f"""
+You are an intelligent assistant.
+Answer strictly based on the provided PDF context.
+If the answer is not found, say "Not found in document".
+Give clear and structured answers.
 
-    Context:
-    {context}
+Context:
+{context}
 
-    Question: {question}
-    """
+Question: {question}
+"""
 
-    response = client.text_generation(
-        model="mistralai/Mistral-7B-Instruct-v0.2",
-        prompt=prompt,
-        max_new_tokens=300
-    )
+        response = client.text_generation(
+            model="mistralai/Mistral-7B-Instruct-v0.2",
+            prompt=prompt,
+            max_new_tokens=300,
+        )
 
-    return response
+        return response
 
     if question:
         with st.spinner("Generating answer... 🤖"):
