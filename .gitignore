@@ -1,0 +1,4 @@
+.streamlit/
+*.ipynb
+faiss_index.bin
+chunks.npy

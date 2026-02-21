@@ -1,0 +1,8 @@
+streamlit
+faiss-cpu
+sentence-transformers
+pypdf
+numpy
+requests
+huggingface_hub
+numpy
